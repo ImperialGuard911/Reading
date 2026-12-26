@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reading week</title>
+<meta name="claude:search" content="A weekly reading habit tracker. Tap each day’s book on the shelf to mark that you read, move between weeks, and keep a list of the book titles you finish. Also a reading streak or habit log.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eef2f0;--ink:#18322c;--soft:#566b65;--empty:#d3ddd9;--on:#2f6f8f;--on2:#7a4e86;--onink:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12201d;--ink:#e4eeea;--soft:#9db3ac;--empty:#263b36;--on:#3f86a8;--on2:#93649f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12201d;--ink:#e4eeea;--soft:#9db3ac;--empty:#263b36;--on:#3f86a8;--on2:#93649f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,serif}
+main{max-width:34rem;margin:auto;padding:2.5rem 1.25rem}
+h1{margin:0;font-size:2.2rem}
+p{color:var(--soft);margin:.3rem 0}
+#shelf{display:flex;align-items:flex-end;gap:.4rem;height:15rem;border-bottom:.6rem solid var(--ink);margin:2rem 0 1rem}
+button{font:inherit;cursor:pointer;color:var(--ink);background:none;border:1px solid var(--empty);border-radius:4px;padding:.4rem .7rem}
+button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#shelf button{flex:1;min-width:0;border:0;border-radius:5px 5px 0 0;background:var(--empty);padding:.6rem 0;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+#shelf button[aria-pressed="true"]{background:var(--on);color:var(--onink)}
+#shelf button:nth-child(even)[aria-pressed="true"]{background:var(--on2)}
+#shelf button.today{box-shadow:inset 0 -5px var(--ink)}
+nav{display:flex;gap:.5rem;justify-content:space-between;margin-top:1.5rem}
+h2{font-size:1.4rem;margin:2.5rem 0 .6rem;border-top:1px solid var(--empty);padding-top:1.5rem}
+.add{display:flex;gap:.5rem}
+.add input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--soft);border-radius:4px;padding:.4rem .6rem}
+.add input:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#books{list-style:none;margin:1rem 0 0;padding:0}
+#books li{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--empty)}
+#books li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#books small{color:var(--soft);white-space:nowrap}
+</style></head><body><main>
+<h1>Reading week</h1>
+<p id="range"></p>
+<div id="shelf"></div>
+<p id="count" aria-live="polite"></p>
+<nav><button id="prev">Previous week</button><button id="now">This week</button><button id="next">Next week</button></nav>
+<h2 id="bookhead">Books finished</h2>
+<div class="add"><input id="title" type="text" placeholder="Title of the book you just finished" aria-label="Book title" maxlength="120"><button id="add">Add book</button></div>
+<ul id="books"></ul>
+<p id="bookEmpty">No books yet. Add one when you finish it.</p>
+</main>
+<script>
+const KEY='reading-week';let data={},offset=0;
+try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const $=id=>document.getElementById(id);
+const id=d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
+const short=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const heights=[86,95,80,100,88,93,83];
+function render(){
+  const today=new Date(),start=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(today.getDay()+6)%7+offset*7);
+  $('shelf').innerHTML='';let n=0,last;
+  for(let i=0;i<7;i++){
+    const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=id(d),b=document.createElement('button');
+    last=d;if(data[k])n++;
+    b.style.height=heights[i]+'%';
+    b.setAttribute('aria-pressed',!!data[k]);
+    b.setAttribute('aria-label','Read on '+short(d));
+    if(k===id(today))b.className='today';
+    b.innerHTML='<span>'+d.toLocaleDateString('en-US',{weekday:'short'})+'</span><span>'+(data[k]?'✓':d.getDate())+'</span>';
+    b.onclick=()=>{data[k]=!data[k];try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}render();$('shelf').children[i].focus()};
+    $('shelf').append(b);
+  }
+  $('range').textContent=short(start)+' to '+short(last);
+  $('count').textContent=n?'You read on '+n+' of 7 days.':'Tap a book on the days you read.';
+}
+$('prev').onclick=()=>{offset--;render()};
+$('next').onclick=()=>{offset++;render()};
+$('now').onclick=()=>{offset=0;render()};
+let books=[];
+try{books=JSON.parse(localStorage.getItem('reading-books'))||[]}catch(e){}
+function saveBooks(){try{localStorage.setItem('reading-books',JSON.stringify(books))}catch(e){}}
+function renderBooks(){
+  const ul=$('books');ul.innerHTML='';
+  $('bookEmpty').hidden=books.length>0;
+  $('bookhead').textContent=books.length?'Books finished ('+books.length+')':'Books finished';
+  books.forEach((b,i)=>{
+    const li=document.createElement('li'),t=document.createElement('span'),m=document.createElement('small'),x=document.createElement('button');
+    t.textContent=b.title;m.textContent=b.date;x.textContent='Remove';
+    x.setAttribute('aria-label','Remove '+b.title);
+    x.onclick=()=>{books.splice(i,1);saveBooks();renderBooks()};
+    li.append(t,m,x);ul.append(li);
+  });
+}
+function addBook(){
+  const v=$('title').value.trim();if(!v)return;
+  books.unshift({title:v,date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})});
+  $('title').value='';saveBooks();renderBooks();$('title').focus();
+}
+$('add').onclick=addBook;
+$('title').onkeydown=e=>{if(e.key==='Enter')addBook()};
+render();renderBooks();
+</script></body></html>
